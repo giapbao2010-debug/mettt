@@ -1,0 +1,703 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Gửi bé iu — Năm học mới (Đồng bộ lyric)</title>
+<style>
+/* ======================== */
+/*  GIAO DIỆN / CHUNG       */
+/* ======================== */
+:root{
+  --bg1: #071021;
+  --bg2: #0b1830;
+  --accent: #ff6b9a;
+  --white: #ffffff;
+  --muted: rgba(255,255,255,0.12);
+}
+*{box-sizing:border-box}
+html,body{height:100%;margin:0;background:
+  radial-gradient(900px 420px at 10% 10%, rgba(10,30,60,0.18), transparent 10%),
+  linear-gradient(180deg,var(--bg1),var(--bg2));
+  color:var(--white);font-family:Inter,Segoe UI,Roboto,Arial,Helvetica,system-ui;
+  -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; overflow:hidden}
+
+/* canvas layers */
+#heartCanvas, #fxCanvas { position: fixed; inset: 0; width:100vw;height:100vh; pointer-events:none; z-index:0; }
+
+/* stage / card */
+.stage{position:relative; z-index:6; display:flex; align-items:center; justify-content:center; width:100%; height:100vh; padding:28px}
+.card{position:relative; z-index:8; max-width:820px; width:100%; padding:22px 28px 26px; border-radius:18px;
+  background: linear-gradient(180deg, rgba(255,255,255,0.04), rgba(255,255,255,0.02));
+  box-shadow: 0 18px 48px rgba(2,6,23,0.6); backdrop-filter: blur(6px) saturate(120%); text-align:center }
+
+/* header/title */
+h1{margin:0 0 12px;font-size:clamp(18px,3.4vw,32px);font-weight:800;letter-spacing:.4px}
+
+/* center lyric / wish */
+#centerLine{min-height:4.6em; font-size:clamp(22px,3.8vw,36px); font-weight:800; color:var(--accent);
+  text-shadow: 0 10px 30px rgba(255,107,154,0.12); transition: opacity .28s, transform .28s; margin-bottom:12px}
+.centerSmall{font-size:13px;color:rgba(255,255,255,0.78);margin-top:12px}
+
+/* background lyric (large, faded) */
+.bg-lyrics-wrap{position:absolute; inset:0; display:flex; align-items:center; justify-content:center; pointer-events:none; z-index:2; overflow:hidden}
+.bg-lyrics{
+  max-width:84vw; text-align:center; font-weight:900; line-height:1.18;
+  color:var(--white); opacity:0.08; filter: blur(.8px) brightness(.8);
+  font-size: clamp(28px,7vw,84px);
+  transform-origin:center center; white-space: pre-line; pointer-events:none;
+}
+
+/* controls */
+.controls{display:flex; gap:12px; justify-content:center; margin-top:14px; flex-wrap:wrap}
+.btn{
+  appearance:none;border:0;padding:12px 18px;border-radius:999px;background:linear-gradient(90deg,#ff88ad,#ff517f); color:#fff; font-weight:800;
+  cursor:pointer; box-shadow:0 10px 30px rgba(255,81,127,0.14); font-size:15px;
+  transition: transform .08s ease, filter .18s ease;
+}
+.btn:hover{filter:brightness(1.04)}
+.btn:active{transform:translateY(1px) scale(.995)}
+.btn-ghost{background:rgba(255,255,255,0.04); box-shadow: inset 0 0 0 1px rgba(255,255,255,0.03)}
+.btn-yes{background:linear-gradient(90deg,#ff93bc,#ff5b9f); box-shadow:0 10px 30px rgba(255,95,150,.16)}
+.btn-no{background:linear-gradient(90deg,#5a6ea6,#32406c); box-shadow:0 10px 30px rgba(30,45,90,.16)}
+
+/* hidden utility */
+.hidden{display:none!important}
+
+/* big emoji shown on NO */
+#bigEmoji{position:fixed; left:50%; top:50%; transform:translate(-50%,-50%) scale(.9); font-size: min(28vw,220px); opacity:0; z-index:20; transition: all .42s ease; pointer-events:none; filter: drop-shadow(0 20px 60px rgba(0,0,0,.45));}
+
+/* angry popup */
+.angryBox{
+  position:fixed; left:50%; top:60%; transform:translate(-50%,-50%) scale(.95);
+  background: linear-gradient(90deg,#ff5a8f,#ff3b75); padding:14px 20px; border-radius:12px;
+  color:#fff; font-weight:800; z-index:22; font-size:18px; box-shadow:0 18px 48px rgba(0,0,0,.4); opacity:0; transition:opacity .28s, transform .28s;
+}
+
+/* water overlay */
+#waterOverlay{
+  position:fixed; left:0; bottom:-60%; width:100vw; height:160vh; z-index:16; pointer-events:none;
+  background: linear-gradient(180deg, rgba(91,192,222,0.92) 0%, rgba(41,128,185,0.98) 100%);
+  opacity:0; transition:opacity .4s linear; filter: saturate(1.04);
+}
+.ripples{position:absolute; left:0; bottom:0; width:100%; height:40vh; pointer-events:none; overflow:visible}
+.ripple{position:absolute; left:50%; bottom:0; transform:translateX(-50%); border-radius:50%; border: 2px solid rgba(255,255,255,0.18); opacity:0.85}
+
+.hehe{position:fixed; left:50%; top:46%; transform:translate(-50%,-50%) scale(.92); z-index:21; color:#fff; font-weight:900; font-size:clamp(20px,5vw,48px); text-shadow:0 10px 28px rgba(255,60,120,.28); opacity:0}
+
+/* helper small text */
+.help{font-size:12px; color:rgba(255,255,255,0.6); margin-top:10px}
+
+/* fireworks particle CSS (for DOM particles) */
+.particle{
+  position:fixed; width:8px; height:8px; border-radius:50%; pointer-events:none; z-index:40; mix-blend-mode:screen;
+  will-change: transform, opacity;
+}
+</style>
+</head>
+<body>
+
+  <!-- audio: đổi tên file thành song.mp3 hoặc tên bạn muốn -->
+  <audio id="audio" src="song.mp3" preload="auto"></audio>
+
+  <!-- canvas layers -->
+  <canvas id="heartCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+
+  <div id="waterOverlay"></div>
+  <div id="bigEmoji">😭</div>
+  <div id="heheText" class="hehe"></div>
+
+  <div class="stage">
+    <div class="bg-lyrics-wrap" aria-hidden="true">
+      <div id="bgLyrics" class="bg-lyrics"></div>
+    </div>
+
+    <div class="card" role="main" aria-live="polite">
+      <h1>♥ Gửi bé iu trước năm học mới ♥</h1>
+
+      <div id="centerLine">Nhấn "Bắt đầu" để bắt đầu &amp; phát nhạc</div>
+
+      <div class="controls" id="initialControls">
+        <button id="startBtn" class="btn btn-yes">Bắt đầu ❤️</button>
+      </div>
+
+      <div class="controls hidden" id="rememberControls">
+        <button id="rememberBtn" class="btn btn-ghost">❤️ Nhớ tớ không</button>
+      </div>
+
+      <div class="controls hidden" id="yesNoControls">
+        <button id="yesBtn" class="btn btn-yes">Có 💖</button>
+        <button id="noBtn"  class="btn btn-no">Không 😭</button>
+      </div>
+
+      <div class="help">Nếu trình duyệt chặn autoplay, bấm "Bắt đầu" một lần nữa để phát.</div>
+    </div>
+  </div>
+
+<script>
+/* ===========================================
+   FULL: Đồng bộ lyric + effect (chi tiết)
+   - Bạn có thể chỉnh mảng timestamps[] để đồng bộ chính xác
+   - Mình đã cài sẵn một mốc ước lượng; chỉnh lại theo file thật.
+   =========================================== */
+
+/* ----------------------
+   1) LỜI & TIMESTAMP
+   ---------------------- */
+/* Lời nhạc (nguyên bản bạn đã cung cấp) — mình giữ nguyên các dòng.
+   Lưu ý: không đưa nguyên văn bản có bản quyền vào production nếu dự định chia sẻ rộng.
+*/
+const lyricLines = [
+`Em là ai từ đâu bước đến nơi đây dịu dàng chân phương`,
+`Em là ai tựa như ánh nắng ban mai ngọt ngào trong sương`,
+`Ngắm em thật lâu`,
+`Con tim anh yếu mềm`,
+`Đắm say từ phút đó`,
+`Từng giây trôi yêu thêm`,
+`Bao ngày qua bình minh đánh thức xua tan bộn bề nơi anh (bộn về nơi anh)`,
+`Bao ngày qua niềm thương nỗi nhớ bay theo bầu trời trong xanh (bầu trời trong xanh)`,
+`Liếc đôi hàng mi (hàng mi)`,
+`Mong manh anh thẫn thờ (thẫn thờ)`,
+`Muốn hôn nhẹ mái tóc`,
+`Bờ môi em anh mơ`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Gió mang câu tình ca`,
+`Ngàn ánh sao vụt qua nhẹ ôm lấy em (yêu em thương em con tim anh chân thành)`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Khép đôi mi thật lâu`,
+`Nguyện mãi bên cạnh nhau yêu say đắm như ngày đầu`,
+`Mùa xuân đến bình yên`,
+`Cho anh những giấc mơ`,
+`Hạ lưu giữ ngày mưa`,
+`Ngọt ngào nên thơ`,
+`Mùa thu lá vàng rơi`,
+`Đông sang anh nhớ em`,
+`Tình yêu bé nhỏ xin`,
+`Dành tặng riêng em`,
+`Còn đó tiếng nói ấy bên tai vấn vương bao ngày qua`,
+`Ánh mắt bối rối nhớ thương bao ngày qua`,
+`Yêu em anh thẫn thờ`,
+`Con tim bâng khuâng đâu có ngờ`,
+`Chẳng bao giờ phải mong chờ`,
+`Đợi ai trong chiều hoàng hôn mờ`,
+`Đắm chìm hòa vào vần thơ`,
+`Ngắm nhìn khờ dại mộng mơ`,
+`Đừng bước vội vàng rồi làm ngơ`,
+`Lạnh lùng đó làm bộ dạng thờ ơ`,
+`Nhìn anh đi em nha`,
+`Hướng nụ cười cho riêng anh nha`,
+`Đơn giản là yêu`,
+`Con tim anh lên tiếng thôi`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Gió mang câu tình ca`,
+`Ngàn ánh sao vụt qua nhẹ ôm lấy em (yêu em thương em con tim anh chân thành)`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Khép đôi mi thật lâu`,
+`Nguyện mãi bên cạnh nhau yêu say đắm như ngày đầu`,
+`Mùa xuân đến bình yên`,
+`Cho anh những giấc mơ`,
+`Hạ lưu giữ ngày mưa`,
+`Ngọt ngào nên thơ`,
+`Mùa thu lá vàng rơi`,
+`Đông sang anh nhớ em`,
+`Tình yêu bé nhỏ xin`,
+`Dành tặng riêng em`,
+`Oh-oh-oh-oh nhớ thương em`,
+`Oh-oh-oh-oh nhớ thương em lắm`,
+`Ah phía sau chân trời`,
+`Có ai băng qua lối về`,
+`Cùng em đi trên đoạn đường dài`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Gió mang câu tình ca`,
+`Ngàn ánh sao vụt qua nhẹ ôm lấy em (yêu em thương em con tim anh chân thành)`,
+`Cầm tay anh dựa vai anh`,
+`Kề bên anh nơi này có anh`,
+`Khép đôi mi thật lâu`,
+`Nguyện mãi bên cạnh nhau yêu say đắm như ngày đầu`,
+`Mùa xuân đến bình yên`,
+`Cho anh những giấc mơ`,
+`Hạ lưu giữ ngày mưa`,
+`Ngọt ngào nên thơ`,
+`Mùa thu lá vàng rơi`,
+`Đông sang anh nhớ em`,
+`Tình yêu bé nhỏ xin`,
+`Dành tặng riêng em`
+];
+
+/* Timestamps (giây) — **CẦN** chỉnh cho khớp bài thật. 
+   hiện tại mình đặt ước lượng: mỗi dòng 3.8s — bạn thay từng giá trị cho chính xác.
+*/
+const timestamps = (function(){
+  // default: line i at i*3.8 seconds
+  const arr = [];
+  for(let i=0;i<lyricLines.length;i++){
+    arr.push(Math.round(i*3.8*100)/100);
+  }
+  return arr;
+})();
+
+/* ============================
+   2) Lời chúc (wish lines)
+   ============================ */
+const wishes = [
+  "Chúc cậu năm học mới tràn đầy niềm vui và tiếng cười.",
+  "Học giỏi hơn, dễ thương hơn và luôn tự tin nhé.",
+  "Dù có khó khăn, tớ vẫn luôn ở bên cạnh cậu.",
+  "Cùng nhau cố gắng và cùng nhau tiến bộ.",
+  "yeucaunhieuuu=))"
+];
+
+/* ============================
+   3) DOM refs
+   ============================ */
+const audio = document.getElementById('audio');
+const centerLine = document.getElementById('centerLine');
+const bgLyrics = document.getElementById('bgLyrics');
+
+const startBtn = document.getElementById('startBtn');
+const initialControls = document.getElementById('initialControls');
+const rememberControls = document.getElementById('rememberControls');
+const rememberBtn = document.getElementById('rememberBtn');
+const yesNoControls = document.getElementById('yesNoControls');
+const yesBtn = document.getElementById('yesBtn');
+const noBtn = document.getElementById('noBtn');
+
+const heartCanvas = document.getElementById('heartCanvas');
+const fxCanvas = document.getElementById('fxCanvas');
+const bigEmoji = document.getElementById('bigEmoji');
+const waterOverlay = document.getElementById('waterOverlay');
+const heheText = document.getElementById('heheText');
+
+let wishTimer = null, lyricTimer = null;
+
+/* ============================
+   4) helper: set center text with fade
+   ============================ */
+function setCenterText(text){
+  centerLine.style.opacity = 0;
+  centerLine.style.transform = "translateY(6px) scale(.995)";
+  setTimeout(()=>{
+    centerLine.textContent = text;
+    centerLine.style.opacity = 1;
+    centerLine.style.transform = "translateY(0) scale(1)";
+  }, 220);
+}
+
+/* ============================
+   5) Start sequence: wishes & lyric background (and optionally audio)
+   ============================ */
+let wishIndex = 0;
+function startSequence(){
+  // hide start UI
+  initialControls.classList.add('hidden');
+
+  // reset
+  wishIndex = 0;
+  setCenterText("Bắt đầu rồi nè ❤️");
+
+  // try play audio
+  audio.currentTime = 0;
+  audio.play().catch(e=>{ console.warn('Autoplay blocked:', e); });
+
+  // start showing wishes
+  setTimeout(()=> {
+    showNextWish();
+    wishTimer = setInterval(showNextWish, 3800);
+  }, 520);
+
+  // start lyric background syncing by timestamps
+  startLyricSync();
+}
+
+/* show wish one by one */
+function showNextWish(){
+  if(wishIndex < wishes.length){
+    setCenterText(wishes[wishIndex]);
+    wishIndex++;
+    if(wishIndex >= wishes.length){
+      clearInterval(wishTimer);
+      // show "remember" button after small delay
+      setTimeout(()=>{ rememberControls.classList.remove('hidden'); setCenterText("yeucaunhieuuu=))"); }, 600);
+    }
+  }
+}
+
+/* ============================
+   6) Lyric sync: show bg lyric lines based on timestamps[]
+   ============================ */
+let currentLyricIndex = -1;
+let lyricRAF = null;
+function startLyricSync(){
+  currentLyricIndex = -1;
+  function tick(){
+    const t = audio.currentTime || 0;
+    // find the highest index whose timestamp <= t
+    let idx = -1;
+    for(let i=0;i<timestamps.length;i++){
+      if(t >= timestamps[i]) idx = i;
+      else break;
+    }
+    if(idx !== currentLyricIndex){
+      currentLyricIndex = idx;
+      if(idx >= 0 && idx < lyricLines.length){
+        bgLyrics.style.opacity = 0;
+        setTimeout(()=>{ bgLyrics.textContent = lyricLines[idx]; bgLyrics.style.opacity = 0.12; }, 120);
+      }
+    }
+    lyricRAF = requestAnimationFrame(tick);
+  }
+  if(lyricRAF) cancelAnimationFrame(lyricRAF);
+  lyricRAF = requestAnimationFrame(tick);
+}
+
+/* ============================
+   7) Button flows: remember -> yes/no
+   ============================ */
+rememberBtn && rememberBtn.addEventListener('click', ()=>{
+  rememberControls.classList.add('hidden');
+  yesNoControls.classList.remove('hidden');
+  setCenterText('Chọn có hay không nhé =))');
+});
+
+/* ============================
+   8) Effects: HEART CANVAS (background)
+   ============================ */
+const hctx = heartCanvas.getContext('2d');
+function resizeHearts(){
+  heartCanvas.width = innerWidth;
+  heartCanvas.height = innerHeight;
+}
+addEventListener('resize', resizeHearts);
+resizeHearts();
+
+class BgHeart {
+  constructor(){
+    this.reset(true);
+  }
+  reset(initial=false){
+    this.x = Math.random() * heartCanvas.width;
+    this.y = initial ? (Math.random()*heartCanvas.height) : (heartCanvas.height + 20 + Math.random()*60);
+    this.size = 20 + Math.random()*30; // increased size
+    this.speed = 0.4 + Math.random()*0.9;
+    this.opacity = 0.8 + Math.random()*0.2;
+    this.angle = Math.random()*Math.PI*2;
+    this.spin = (Math.random()-0.5)*0.04;
+    this.color = `rgba(255,107,154,${this.opacity})`;
+  }
+  draw(ctx){
+    ctx.save();
+    ctx.translate(this.x, this.y);
+    ctx.rotate(this.angle);
+    drawHeart(ctx, this.size, this.color);
+    ctx.restore();
+  }
+  update(){
+    this.y -= this.speed;
+    this.angle += this.spin;
+    this.opacity -= 0.0009;
+    if(this.opacity < 0.12) this.reset();
+  }
+}
+function drawHeart(ctx, size, color){
+  ctx.fillStyle = color;
+  const s = size/2;
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.bezierCurveTo(0, -s*0.7, -s, -s*0.7, -s, 0);
+  ctx.bezierCurveTo(-s, s*0.7, 0, s*0.9, 0, s*1.5);
+  ctx.bezierCurveTo(0, s*0.9, s, s*0.7, s, 0);
+  ctx.bezierCurveTo(s, -s*0.7, 0, -s*0.7, 0, 0);
+  ctx.fill();
+}
+
+const bgHearts = [];
+for(let i=0;i<25;i++) bgHearts.push(new BgHeart());
+
+setInterval(()=> {
+  // spawn few hearts occasionally
+  for(let i=0;i<2;i++) bgHearts.push(new BgHeart());
+  if(bgHearts.length>200) bgHearts.splice(0, bgHearts.length-200);
+}, 1400);
+
+function loopHearts(){
+  hctx.clearRect(0,0,heartCanvas.width, heartCanvas.height);
+  for(let i=0;i<bgHearts.length;i++){
+    bgHearts[i].update();
+    bgHearts[i].draw(hctx);
+  }
+  requestAnimationFrame(loopHearts);
+}
+loopHearts();
+
+/* ============================
+   9) FX Canvas (fireworks / particles)
+   ============================ */
+const fctx = fxCanvas.getContext('2d');
+function resizeFx(){ fxCanvas.width = innerWidth; fxCanvas.height = innerHeight; }
+addEventListener('resize', resizeFx);
+resizeFx();
+
+const particles = [];
+
+class Particle {
+  constructor(x,y, vx, vy, size, color, life=70){
+    this.x = x; this.y = y; this.vx = vx; this.vy = vy; this.size = size; this.color = color; this.life = life;
+  }
+  step(){
+    this.vy += 0.06; // gravity
+    this.x += this.vx; this.y += this.vy;
+    this.life--;
+    this.size *= 0.997;
+    return this.life>0;
+  }
+  draw(ctx){
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, Math.min(1, this.life / 80));
+    ctx.fillStyle = this.color;
+    ctx.beginPath(); ctx.arc(this.x, this.y, Math.max(1, this.size), 0, Math.PI*2); ctx.fill();
+    ctx.restore();
+  }
+}
+
+function createFirework(x=null, y=null, hue=null, count=26){
+  const cx = x===null? (innerWidth * (0.2 + Math.random()*0.6)) : x;
+  const cy = y===null? (innerHeight * (0.15 + Math.random()*0.35)) : y;
+  const H = hue===null? (Math.floor(Math.random()*360)) : hue;
+  for(let i=0;i<count;i++){
+    const angle = (i/count)*Math.PI*2 + (Math.random()-0.5)*0.25;
+    const speed = 3 + Math.random()*3.6;
+    const vx = Math.cos(angle)*speed;
+    const vy = Math.sin(angle)*speed - (Math.random()*1.4);
+    const color = `hsl(${(H + (i%6)*10)%360}, 100%, 62%)`;
+    particles.push(new Particle(cx, cy, vx, vy, 3 + Math.random()*4, color, 80 + Math.random()*40));
+  }
+  // tiny sparks
+  for(let i=0;i<6;i++){
+    particles.push(new Particle(cx, cy, (Math.random()-0.5)*6, (Math.random()-0.8)*6, 1.6 + Math.random()*2.2, `hsl(${H},100%,78%)`, 40));
+  }
+}
+
+function fxLoop(){
+  fctx.clearRect(0,0,fxCanvas.width, fxCanvas.height);
+  for(let i=particles.length-1;i>=0;i--){
+    const p = particles[i];
+    if(!p.step()) particles.splice(i,1);
+    else p.draw(fctx);
+  }
+  requestAnimationFrame(fxLoop);
+}
+fxLoop();
+
+/* convenience to launch multiple fireworks */
+function launchFireworksPattern(times=5, interval=520){
+  for(let i=0;i<times;i++){
+    setTimeout(()=> createFirework(null,null,null,28), i*interval);
+  }
+}
+
+/* ============================
+   10) Yes Flow: hearts + fireworks + final exit
+   ============================ */
+function yesFlow(){
+  yesNoControls.classList.add('hidden');
+  setCenterText('hẹ hẹ hẹ… Chúng mình giống nhau ghê ♥');
+
+  // small immediate burst at button position
+  const bRect = yesBtn.getBoundingClientRect();
+  createFirework(bRect.left + bRect.width/2, bRect.top + bRect.height/2, Math.floor(Math.random()*360), 36);
+
+  // play repeated fireworks
+  launchFireworksPattern(6, 520);
+
+  // heart rain but moderated
+  timedHeartRain(3400, 14); // duration ms, per shot
+
+  // show hehe
+  heheText.style.opacity = 1;
+  heheText.animate([{opacity:1, transform:'translate(-50%,-50%) scale(1.06)'}, {opacity:1, transform:'translate(-50%,-50%) scale(1)'}], {duration:420, easing:'ease-out'});
+
+  // final thank-you message then exit
+  setTimeout(()=>{
+    setCenterText('Cảm ơn cậu đã đồng hành cùng tớ! 💖');
+  }, 4200);
+
+  // allow viewer 6.2s to enjoy, then exit
+  setTimeout(()=> {
+    // fade out quickly and redirect
+    document.body.style.transition = 'opacity .6s'; document.body.style.opacity = '0';
+    setTimeout(()=> window.location.href = 'about:blank', 700);
+  }, 8200);
+}
+
+/* ============================
+   11) No Flow: emoji cry + popup angry + water rising + exit
+   ============================ */
+function noFlow(){
+  yesNoControls.classList.add('hidden');
+
+  setCenterText('Ơ kìaa… tớ buồn xíu đó 🥺');
+
+  // big emoji appear with scale
+  bigEmoji.style.opacity = '1';
+  bigEmoji.style.transform = 'translate(-50%,-50%) scale(1.06)';
+
+  // create tears continuously for a short while
+  const tearInterval = setInterval(()=> spawnTear(), 160);
+
+  // after 1.2s show angry box
+  setTimeout(()=> {
+    const angry = document.createElement('div');
+    angry.className = 'angryBox';
+    angry.textContent = 'Thế mà dám bấm Không, tớ giận cậu đấy 😤';
+    document.body.appendChild(angry);
+    setTimeout(()=> { angry.style.opacity = '1'; angry.style.transform = 'translate(-50%,-50%) scale(1.02)'; }, 40);
+
+    // after 4s start rising water slowly
+    setTimeout(()=> {
+      clearInterval(tearInterval);
+      startWaterRise(()=> {
+        // after water reached target, shake and exit
+        gentleShake(1200);
+        setTimeout(()=> {
+          document.body.style.transition='opacity .6s'; document.body.style.opacity='0';
+          setTimeout(()=> window.location.href='about:blank',700);
+        }, 1100);
+      });
+    }, 4200);
+
+    // cleanup: remove angry popup after end
+    setTimeout(()=> {
+      angry.style.opacity='0';
+      setTimeout(()=> angry.remove(), 600);
+    }, 5200);
+  }, 1200);
+}
+
+/* spawn a tear element falling from emoji position */
+function spawnTear(){
+  const rect = bigEmoji.getBoundingClientRect();
+  const x = rect.left + rect.width * (0.45 + Math.random()*0.1);
+  const y = rect.top + rect.height * 0.48;
+  const tear = document.createElement('div');
+  tear.className = 'tear';
+  // style via inline to avoid extra CSS clutter
+  Object.assign(tear.style, {
+    position:'fixed',
+    width:'10px', height:'14px', borderRadius:'8px',
+    left: x + 'px', top: y + 'px',
+    background: 'linear-gradient(180deg, rgba(173,216,230,.96), rgba(74,144,226,.96))',
+    boxShadow: '0 8px 18px rgba(30,110,200,.22)',
+    zIndex: 18,
+    transform: 'translateY(0) scale(.9)',
+    opacity: '0.98',
+    transition: 'transform 2.6s linear, opacity 2.6s linear'
+  });
+  document.body.appendChild(tear);
+  // animate downward
+  requestAnimationFrame(()=> {
+    tear.style.transform = 'translateY(70vh) scale(1.06)';
+    tear.style.opacity = '0.9';
+  });
+  setTimeout(()=> tear.remove(), 2800);
+}
+
+/* water rise */
+function startWaterRise(callback){
+  waterOverlay.style.opacity = '1';
+  let pos = -60;
+  waterOverlay.style.bottom = pos + '%';
+  const bubInterval = setInterval(()=> spawnBubble(), 260);
+
+  const riseInt = setInterval(()=>{
+    pos += 0.32; // slow rise
+    waterOverlay.style.bottom = pos + '%';
+    if(pos >= -6){
+      clearInterval(riseInt); clearInterval(bubInterval);
+      if(callback) callback();
+    }
+  }, 50);
+}
+
+/* spawn bubble inside waterOverlay */
+function spawnBubble(){
+  const b = document.createElement('div');
+  b.className = 'bubble';
+  const size = 8 + Math.random()*26;
+  Object.assign(b.style, {
+    width: size + 'px', height: size + 'px',
+    left: (10 + Math.random()*80) + 'vw',
+    bottom: '0',
+    borderRadius: '50%',
+    background: 'rgba(255,255,255,0.72)',
+    opacity: '0.85',
+    position:'absolute',
+    zIndex: 17,
+    animationDuration: (4 + Math.random()*4) + 's'
+  });
+  waterOverlay.appendChild(b);
+  setTimeout(()=> { b.remove(); }, 6400);
+}
+
+/* gentle screen shake */
+function gentleShake(ms=1000){
+  const stage = document.querySelector('.stage');
+  const start = performance.now();
+  function frame(now){
+    const k = (now - start) / ms;
+    if(k >= 1){ stage.style.transform=''; return; }
+    const amp = (1-k) * 10;
+    const x = (Math.random()-0.5) * amp;
+    const y = (Math.random()-0.5) * amp;
+    stage.style.transform = `translate(${x}px,${y}px)`;
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+}
+
+/* ============================
+   12) Heart Rain utility (for yes)
+   ============================ */
+function timedHeartRain(duration=2500, perShot=8){
+  const t0 = performance.now();
+  const id = setInterval(()=> {
+    for(let i=0;i<perShot;i++) bgHearts.push(new BgHeart());
+    if(performance.now()-t0 > duration) clearInterval(id);
+  }, 60);
+}
+
+/* ============================
+   13) small helpers + binding yes/no
+   ============================ */
+yesBtn.addEventListener('click', yesFlow);
+noBtn.addEventListener('click', noFlow);
+
+/* start button binding */
+startBtn.addEventListener('click', startSequence);
+
+/* ============================
+   14) small polish: keyboard shortcuts for testing
+   ============================ */
+document.addEventListener('keydown', (e)=>{
+  if(e.key==='y') yesFlow();
+  if(e.key==='n') noFlow();
+  if(e.key===' ') startSequence();
+});
+
+/* ============================
+   15) Safety: cancel RAF on unload
+   ============================ */
+window.addEventListener('beforeunload', ()=> {
+  if(lyricRAF) cancelAnimationFrame(lyricRAF);
+});
+
+/* End of script */
+</script>
+
+</body>
+</html>
